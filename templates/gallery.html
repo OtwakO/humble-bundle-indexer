@@ -1,275 +1,137 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"
-    integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
-    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/lazysizes/5.3.2/lazysizes.min.js"
-    integrity="sha512-q583ppKrCRc7N5O0n2nzUiJ+suUv7Et1JGels4bXOaMFQcamPk9HjdUknZuuFjBNs7tsMuadge5k9RzdmO+1GQ=="
-    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script>
-
-    $(document).ready(function () {
-        $(".img-set").on("contextmenu", function (event) {
-            // console.log("right clicked on item");
-            event.preventDefault();
-
-            // Show custom contextmenu when right clicked on objects of specific class (.img-set)
-            document.getElementById("custom_rmenu").style.top = event.clientY + 'px';
-            document.getElementById("custom_rmenu").style.left = event.clientX + 'px';
-            document.getElementById("custom_rmenu").style.visibility = "visible";
-            document.getElementById("custom_rmenu").style.opacity = "1";
-
-        });
-    });
-
-    // Hides away custom contextmenu on any click
-    $(document).bind("click", function (event) {
-        document.getElementById("custom_rmenu").style.visibility = "hidden";
-        document.getElementById("custom_rmenu").style.opacity = "0";
-    });
-
-    function MarkRead() {
-        console.log("Marked as read");
-    }
-
-    function UnmarkRead() {
-        console.log("Unmark read");
-    }
-
-    function prevPage() {
-        window.location.href = "{{ path }}\\HumbleChoices.html";
-    }
-
-    function nextPage() {
-        window.location.href = "{{ path }}\\HumbleChoices.html";
-    }
-
-</script>
-
-<style type="text/css">
-    .header {
-        overflow: hidden;
-        background-color: rgba(90, 51, 0, 0.3);
-        padding: 20px 20px;
-        border-top-left-radius: 10px;
-        border-top-right-radius: 10px;
-    }
-
-    .header a {
-        float: left;
-        color: black;
-        text-align: center;
-        padding: 8px;
-        text-decoration: none;
-        font-size: 24px;
-        border-radius: 10px;
-    }
-
-    .header a.logo {
-        font-size: 24px;
-        /* font-weight: bold; */
-        background-color: rgba(250, 249, 249, 0.7);
-    }
-
-    .header a:hover {
-        background-color: rgba(90, 51, 0, 0.6);
-        box-shadow: 1px 1px 12px rgba(0, 0, 0, 0.9);
-    }
-
-    .header-right {
-        float: right;
-    }
-
-    .header-right a {
-        margin: 5px;
-        box-shadow: 1px 1px 8px rgba(0, 0, 0, 0.6);
-    }
-
-
-    .mainContainer {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-wrap: wrap;
-        background-color: rgba(90, 51, 0, 0.05);
-        border-bottom-left-radius: 10px;
-        border-bottom-right-radius: 10px;
-    }
-
-    .page_sep {
-        overflow: hidden;
-        background-color: rgba(90, 51, 0, 0.2);
-        padding: 20px 20px;
-        text-align: center;
-        width: 100%;
-        margin: 10px;
-        font-size: 24px;
-    }
-
-    .page_sep a {
-        text-decoration: none;
-        color: black
-    }
-
-    .cellContainer {
-        float: left;
-        margin: 10px;
-        border-radius: 10px;
-        background-color: rgba(90, 51, 0, 0);
-        box-shadow: 1px 1px 10px rgba(0, 0, 0, 0.6);
-    }
-
-    .cellContainer:hover {
-        box-shadow: 1px 1px 14px rgba(0, 0, 0, 0.9);
-    }
-
-
-    .img-set img {
-        max-height: 400px;
-        border-top-left-radius: 10px;
-        border-top-right-radius: 10px;
-    }
-
-    figure {
-        display: table;
-        margin: auto;
-    }
-
-    figure a {
-        position: relative;
-        display: table;
-        margin: auto;
-        text-decoration: none;
-        color: black;
-    }
-
-    figure span {
-        position: absolute;
-        right: 5px;
-        top: 5px;
-        z-index: 1;
-        padding: 5px;
-        background: rgba(0, 0, 0, 0.7);
-        color: rgba(255, 255, 255, 0.8);
-        border-radius: 4px;
-    }
-
-    figcaption.title {
-        display: table-caption;
-        caption-side: bottom;
-        font-size: 24px;
-        padding: 3px;
-        border-radius: 10px;
-        margin: 10px;
-        margin-bottom: 0px;
-        text-align: center;
-    }
-
-    figcaption.genre {
-        display: table-caption;
-        background: rgba(0, 0, 0, 0.5);
-        color: white;
-        caption-side: bottom;
-        font-size: 20px;
-        padding: 3px;
-        border-radius: 10px;
-        margin: 10px;
-        margin-bottom: 0px;
-        text-align: center;
-    }
-
-    figcaption.description {
-        display: table-caption;
-        caption-side: bottom;
-        font-size: 18px;
-        padding: 3px;
-        border-radius: 10px;
-        margin: 10px;
-        margin-top: 0px;
-    }
-
-    #custom_rmenu {
-        position: fixed;
-        display: grid;
-        z-index: 9999;
-        visibility: show;
-        opacity: 0;
-        width: auto;
-        background-color: rgba(245, 241, 236, 0.85);
-        border: 1px solid #C6C6C6;
-        border-radius: 5px;
-
-        /* -webkit-transition: opacity .5s ease-in-out;
-            -moz-transition: opacity .5s ease-in-out;
-            transition: opacity .5s ease-in-out; */
-
-        -webkit-box-shadow: 1px 1px 10px rgba(0, 0, 0, 0.6);
-        -moz-box-shadow: 1px 1px 10px rgba(0, 0, 0, 0.6);
-        box-shadow: 1px 1px 10px rgba(0, 0, 0, 0.6);
-    }
-
-    #custom_rmenu a {
-        color: black;
-        font-size: 18px;
-        text-decoration: none;
-        padding: 5px 10px;
-        border-radius: inherit;
-        text-align: center;
-        transition: 0.2s;
-    }
-
-    #custom_rmenu a:hover {
-        background-color: rgba(171, 159, 143, 0.85);
-    }
-</style>
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Humble Choice Indexer</title>
     <script defer src="https://medama-analytic.otwako.com/script.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #fcfaf6; color: #30251c; font: 1rem/1.45 system-ui, sans-serif; }
+        a { color: #653807; text-underline-offset: .18em; }
+        a:hover { color: #9b300d; }
+        :focus-visible { outline: 3px solid #a2400b; outline-offset: 3px; }
+        header, .intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; justify-content: space-between; }
+        header { background: #dfcfb8; padding: 1rem 4%; }
+        header a { font-weight: 600; }
+        h1, h2, h3 { line-height: 1.2; margin: 0; font-family: Georgia, serif; }
+        h1 { font-size: clamp(1.65rem, 4vw, 2rem); }
+        h2 { font-size: 1.55rem; }
+        h3 { font-size: 1.35rem; }
+        #soon { max-width: 68rem; margin: 2rem auto; padding: 0 4%; }
+        #soon p { color: #645443; margin: .6rem 0 1rem; }
+        #soon ul { padding: 0; margin: 0; list-style: none; }
+        #soon li { display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; padding: .6rem 0; border-top: 1px solid #ddd2c4; }
+        time { font-weight: 650; font-variant-numeric: tabular-nums; }
+        #soon time, .soon { color: #953108; }
+        #soon li a { display: inline-block; margin-right: .8rem; }
+        .month h2 { background: #eae0d1; padding: .8rem; text-align: center; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.25rem; padding: 1.5rem 3% 2.5rem; max-width: 108rem; margin: auto; }
+        article { border-radius: 10px; overflow: hidden; background: white; box-shadow: 0 3px 12px #4e2c0126; scroll-margin: 1rem; }
+        article:target { outline: 3px solid #aa470d; outline-offset: 3px; }
+        .cover { display: block; position: relative; background: #eae0d1; }
+        img { display: block; width: 100%; aspect-ratio: 410/235; object-fit: cover; }
+        .rating { position: absolute; top: .5rem; right: .5rem; padding: .2rem .4rem; background: #18130de6; color: white; border-radius: 4px; }
+        .details { padding: 1rem 1.15rem 1.25rem; overflow-wrap: anywhere; }
+        .details p { margin: .6rem 0 0; }
+        .deadline { font-weight: 600; }
+        .deadline.soon { background: #fff0d9; padding: .35rem .5rem; }
+        .past, .unknown, .genre { color: #736457; font-size: .92rem; }
+        .conflict { font-size: .92rem; color: #863116; }
+        @media (max-width: 36rem) {
+            #soon li { grid-template-columns: 1fr; gap: .15rem; }
+            #soon { margin: 1.3rem auto; }
+        }
+    </style>
 </head>
-
 <body>
-    <div class="header">
-        <a href="https://www.humblebundle.com" class="logo">Humble Choice Indexer</a>
-        <div class="header-right">
-            <a href="{{ path }}\\HumbleChoices.html">Prev</a>
-            <a href="{{ path }}\\HumbleChoices.html">Home</a>
-            <a href="{{ path }}\\HumbleChoices.html">Next</a>
-        </div>
-    </div>
-
-    <div id="custom_rmenu">
-        <a href="#" onclick="prevPage()">Previous</a>
-        <a href="#" onclick="nextPage()">Next</a>
-    </div>
-
-    <div class="mainContainer">
-
-        {% for page in games %}
-        <div class="page_sep">
-            <a href="{{ page[0]['link'] }}" target="_blank" rel="noreferrer noopener">
-                {{ all_months[loop.index0][0] }} {{ all_months[loop.index0][1] }}
-            </a>
-        </div>
-        {% for game in page %}
-        <div class="cellContainer">
-            <figure class="img-set">
-                <a href="{{ game['link'] }}" target="_blank" rel="noreferrer noopener">
-                    <img class="lazyload" data-src="{{ game['cover'] }}"></img>
-                    <span>{{ game['rating'] }}</span>
-                    <figcaption class="title">{{ game['title'] }}</figcaption>
-                    <figcaption class="genre">{{ game["genre"] }}</figcaption>
-                    <figcaption class="description">{{ game['description'] }}</figcaption>
-                </a>
-            </figure>
-        </div>
+    <header>
+        <h1>Humble Choice Indexer</h1>
+        <a href="{{ membership }}">This month’s Choice</a>
+    </header>
+    <main>
+        <section id="soon" aria-labelledby="upcoming">
+            <div class="intro">
+                <h2 id="upcoming">Expiring in the next 30 days</h2>
+                <a href="{{ library }}">Check my Humble library</a>
+            </div>
+            <p>Redeem and activate before the listed date. These are public deadlines, not your redemption history. If dates differ, the earlier one is shown here.</p>
+            <noscript>Enable JavaScript for the upcoming list. Dates are also shown on each game.</noscript>
+            <ul></ul>
+            <p id="empty" hidden>No listed deadlines in the next 30 days.</p>
+        </section>
+        {% for page in pages %}
+        <section class="month" id="month-{{ page.id }}">
+            <h2>{{ page.label }}</h2>
+            <div class="cards">
+                {% for game in page.games %}
+                <article id="game-{{ page.id }}-{{ loop.index }}">
+                    <a class="cover" href="{{ library }}" aria-label="Check {{ game.title }} in your Humble library">
+                        <img loading="lazy" src="{{ game.cover }}" alt="">
+                        {% if game.rating %}
+                        <span class="rating">{{ game.rating }}</span>
+                        {% endif %}
+                    </a>
+                    <div class="details">
+                        <h3>{{ game.title }}</h3>
+                        {% if game.dates %}
+                        <p class="deadline"><span>Redeem before</span> <time datetime="{{ game.dates[0] }}">{{ game.dates[0].strftime('%b %d, %Y') }}</time></p>
+                        {% if game.dates|length > 1 %}
+                        <p class="conflict">Dates differ. Humble also lists {{ game.dates[1:]|join(', ') }}. <a href="{{ library }}">Verify in your library</a>.</p>
+                        {% endif %}
+                        {% else %}
+                        <p class="unknown">No deadline listed</p>
+                        {% endif %}
+                        {% if game.genre %}
+                        <p class="genre">{{ game.genre }}</p>
+                        {% endif %}
+                        <p>{{ game.description }}</p>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
         {% endfor %}
-        {% endfor %}
-
-    </div>
-
+    </main>
+    <script>
+        function updateDeadlines() {
+            // Compare calendar dates, not elapsed hours across daylight saving changes.
+            const now = new Date();
+            const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+            const upcoming = new Map();
+            for (const line of document.querySelectorAll('.deadline')) {
+                const time = line.querySelector('time');
+                const days = (Date.parse(time.dateTime) - today) / 86400000;
+                line.classList.toggle('past', days < 0);
+                line.classList.toggle('soon', days >= 0 && days <= 30);
+                line.querySelector('span').textContent = days < 0 ? 'Deadline passed:' :
+                    days === 0 ? 'Deadline today — check now:' : 'Redeem before';
+                if (days < 0 || days > 30) continue;
+                const card = line.closest('article');
+                if (!upcoming.has(time.dateTime)) upcoming.set(time.dateTime, []);
+                upcoming.get(time.dateTime).push(card);
+            }
+            const list = document.querySelector('#soon ul');
+            list.replaceChildren();
+            document.querySelector('#empty').hidden = upcoming.size !== 0;
+            for (const date of [...upcoming.keys()].sort()) {
+                const cards = upcoming.get(date);
+                const row = document.createElement('li');
+                const links = document.createElement('div');
+                for (const card of cards) {
+                    const link = document.createElement('a');
+                    link.href = '#' + card.id;
+                    link.textContent = card.querySelector('h3').textContent;
+                    if (card.querySelector('.conflict')) link.textContent += ' (verify date)';
+                    links.append(link, ' ');
+                }
+                row.append(cards[0].querySelector('time').cloneNode(true), links);
+                list.append(row);
+            }
+        }
+        updateDeadlines();
+        window.addEventListener('pageshow', event => { if (event.persisted) updateDeadlines(); });
+        setInterval(updateDeadlines, 3600000);
+    </script>
 </body>
-
 </html>
