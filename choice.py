@@ -1,62 +1,71 @@
-"""Read the public Choice page and merge it into the monthly archive."""
+"""Read this month's products from the public Humble Choice page."""
 
 import calendar
 import json
 import re
-from datetime import date, datetime
+from datetime import datetime
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
-from dateutil.relativedelta import relativedelta
 
 MEMBERSHIP = 'https://www.humblebundle.com/membership'
 LIBRARY = 'https://www.humblebundle.com/home/library'
+TEXT_HEADER = re.compile(rb'([0-9a-f]+):T([0-9a-f]+),')
 
 
 def _flight_data(soup):
     # The page streams React data in chunks. Decode the JSON strings, never run JS.
     parts = []
     for script in soup.find_all('script'):
-        for match in re.finditer(r'self\.__next_f\.push\(\s*(?=\[1,)', script.text):
+        for match in re.finditer(r'self\.__next_f\.push\(\s*(?=\[\s*1\s*,)', script.text):
             chunk, _ = json.JSONDecoder().raw_decode(script.text, match.end())
             parts.append(chunk[1])
-    return ''.join(parts)
+    return ''.join(parts).encode('utf-8')
 
 
-def _description(value, stream):
-    if not value or value == '$undefined':
-        return ''
-    if not re.fullmatch(r'\$[0-9a-f]+', value):
-        return value
-    # React text records use hexadecimal UTF-8 byte lengths, not character counts.
-    ref = value[1:].encode()
-    match = re.search(rb'(?<![0-9a-f])' + ref + rb':T([0-9a-f]+),', stream)
-    if not match:
-        raise ValueError(f'Missing description record {value}')
-    size = int(match[1], 16)
-    data = stream[match.end():match.end() + size]
-    if len(data) != size:
-        raise ValueError('Incomplete description record')
-    return data.decode()
+def _product_data(stream):
+    texts = {}
+    lists = []
+
+    def collect_products(obj):
+        if 'subscriptionProducts' in obj:
+            lists.append(obj['subscriptionProducts'])
+        return obj
+
+    # Model rows end at newlines. Text rows can contain newlines and are followed
+    # immediately by the next row ID, so advance by their declared UTF-8 byte count.
+    pos = 0
+    while pos < len(stream):
+        header = TEXT_HEADER.match(stream, pos)
+        if header:
+            end = header.end() + int(header[2], 16)
+            if end > len(stream):
+                raise ValueError('Incomplete Choice text record')
+            ref = '$' + header[1].decode('ascii')
+            texts[ref] = stream[header.end():end].decode('utf-8')
+            pos = end
+        else:
+            end = stream.find(b'\n', pos)
+            if end < 0:
+                end = len(stream)
+            row = stream[pos:end].partition(b':')[2]
+            if b'"subscriptionProducts"' in row:
+                json.loads(row, object_hook=collect_products)
+            pos = end + 1
+    if len(lists) != 1 or not isinstance(lists[0], list) or not lists[0]:
+        raise ValueError('Expected one nonempty Choice product list')
+    return lists[0], texts
 
 
 def parse_choice(html, today):
     soup = BeautifulSoup(html, 'html.parser')
-    # The SEO description can still name last month's selection after rollover.
-    labels = [a.get_text(' ', strip=True) for a in soup.select('a[href="/membership/checkout"]')]
-    if not any(re.fullmatch(rf"Get {calendar.month_name[today.month]}['’]s Games", label, re.I)
-               for label in labels):
+    # SEO text can still name the previous month. Only trust checkout labels.
+    labels = soup.select('a[href="/membership/checkout"]')
+    month = re.compile(rf'\b{calendar.month_name[today.month]}\b', re.I)
+    if not any(month.search(a.get_text(' ', strip=True)) for a in labels):
         raise ValueError('Cannot confirm this month from the Choice checkout link')
 
-    flight = _flight_data(soup)
-    matches = list(re.finditer(r'"subscriptionProducts"\s*:\s*(?=\[)', flight))
-    if len(matches) != 1:
-        raise ValueError('Expected one Choice product list')
-    products, _ = json.JSONDecoder().raw_decode(flight, matches[0].end())
-    if not products:
-        raise ValueError('Empty Choice product list')
-
-    stream = flight.encode()
+    products, texts = _product_data(_flight_data(soup))
     games = {}
     for item in products:
         key = item['id']
@@ -66,51 +75,22 @@ def parse_choice(html, today):
         url = urlsplit(image)
         if url.scheme != 'https' or not url.hostname:
             raise ValueError('Invalid Choice thumbnail URL')
+        description = item.get('description') or ''
+        if description == '$undefined':
+            description = ''
+        elif re.fullmatch(r'\$[0-9a-f]+', description):
+            if description not in texts:
+                raise ValueError(f'Missing Choice description {description}')
+            description = texts[description]
+
         end = item.get('endDate')
         if end and end != '$undefined':
-            end = datetime.fromisoformat(end).date().isoformat()
+            datetime.fromisoformat(end)  # Validate without discarding the offset or time.
         else:
             end = None
         games[key] = {
-            'title': item['title'], 'image': image,
-            'description': _description(item.get('description'), stream),
+            'title': item['title'], 'image': image, 'description': description,
             'genres': item['genres'] if isinstance(item.get('genres'), list) else [],
             'user_rating': {}, 'redeem_before': end,
         }
     return games
-
-
-def archive_months(archive):
-    games = archive['Games']
-    months = archive.get('Months')
-    if months is None:
-        # Only the verified, contiguous Dec 2019–Nov 2026 snapshot lacks labels.
-        if (len(games) != 84 or 'yakuza6_song_of_life' not in games[0]
-                or 'ancestorslegacy' not in games[-1]):
-            raise ValueError('Unrecognized unlabeled archive; restore the November 2026 snapshot')
-        months = [(date(2026, 11, 1) - relativedelta(months=i)).strftime('%Y-%m')
-                  for i in range(len(games))]
-    if not games or len(months) != len(games) or months != sorted(set(months), reverse=True):
-        raise ValueError('Invalid archive month labels')
-    for month in months:
-        date.fromisoformat(month + '-01')
-    return months
-
-
-def update_archive(archive, html, today):
-    months = archive_months(archive)
-    current = today.strftime('%Y-%m')
-    games = parse_choice(html, today)
-    pages = archive['Games']
-    if current < months[0]:
-        raise ValueError('Archive is newer than the requested month')
-    if current == months[0]:
-        if pages[0].keys() - games.keys() or any(
-            old.get('redeem_before') and not games[key]['redeem_before']
-            for key, old in pages[0].items()
-        ):
-            raise ValueError('Refusing to drop products or deadlines on refresh')
-        pages, months = pages[1:], months[1:]
-    if pages and games.keys() == pages[0].keys():
-        raise ValueError('Choice products have not rolled over yet')
-    return {**archive, 'Games': [games, *pages], 'Months': [current, *months]}

@@ -5,11 +5,13 @@ import json
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
+from shutil import copymode
 from tempfile import NamedTemporaryFile
 
 import requests
 
-from choice import MEMBERSHIP, update_archive
+from archive import update_archive
+from choice import MEMBERSHIP, parse_choice
 from render_template import render
 
 ROOT = Path(__file__).resolve().parent
@@ -22,7 +24,8 @@ def build(root, today, *, render_only=False):
     if not render_only:
         response = requests.get(MEMBERSHIP, timeout=(5, 20))
         response.raise_for_status()
-        archive = update_archive(archive, response.content, today)
+        games = parse_choice(response.content, today)
+        archive = update_archive(archive, games, today)
 
     gallery = render(archive)
     output.parent.mkdir(exist_ok=True)
@@ -39,9 +42,17 @@ def build(root, today, *, render_only=False):
                 path = Path(f.name)
                 cleanup.callback(path.unlink, missing_ok=True)
                 f.write(content)
+            if target.exists():
+                copymode(target, path)
             staged[target] = path
-        for target, path in staged.items():
-            path.replace(target)
+        if source in staged:
+            staged[source].replace(source)
+        try:
+            staged[output].replace(output)
+        except OSError as error:
+            if source in staged:
+                error.add_note('Archive saved but gallery not replaced. Fix the file error and run python main.py --render-only.')
+            raise
     print(f"Rendered {len(archive['Games'])} months to {output}")
 
 

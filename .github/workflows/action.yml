@@ -3,42 +3,41 @@ name: run indexer
 on:
   schedule:
     - cron: '0 0 10 * *' # Runs every month on the 10th day of the month at 00:00 UTC
-
   workflow_dispatch:
+
+concurrency: choice-indexer
 
 jobs:
   build:
     permissions:
       contents: write
       pages: write
-    
     runs-on: ubuntu-latest
     steps:
-
-      - name: checkout repo content
-        uses: actions/checkout@v4 # checkout the repository content to github runner
-
-      - name: setup python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11' # install the python version needed
-          
-      - name: install python packages
+          python-version: '3.11'
+
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          
-      - name: execute py script # run main.py
+
+      - name: Test scraper, archive and rendering
+        run: python -m unittest -v
+
+      - name: Refresh Choice gallery
         run: python main.py
-          
-      - name: Push to github pages branch # output folder is where the index.html is generated
+
+      - name: Push to GitHub Pages branch
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add .
-          git commit -a -m "Indexer executed!" --allow-empty
+          git add result.json output/index.html
+          git commit -m "Indexer executed!" --allow-empty
           git push origin `git subtree split --prefix output main`:gh-pages --force
-          
+
       - name: Push to main branch
         uses: ad-m/github-push-action@master
         with:

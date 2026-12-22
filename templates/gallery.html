@@ -4,7 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Humble Choice Indexer</title>
-    <script defer src="https://medama-analytic.otwako.com/script.js"></script>
+    <script>
+        if (location.origin === 'https://otwako.github.io') {
+            const analytics = document.createElement('script');
+            analytics.src = 'https://medama-analytic.otwako.com/script.js';
+            document.head.append(analytics);
+        }
+    </script>
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; background: #fcfaf6; color: #30251c; font: 1rem/1.45 system-ui, sans-serif; }
@@ -25,6 +31,8 @@
         time { font-weight: 650; font-variant-numeric: tabular-nums; }
         #soon time, .soon { color: #953108; }
         #soon li a { display: inline-block; margin-right: .8rem; }
+        #soon summary { cursor: pointer; color: #653807; text-decoration: underline; }
+        .deadline time.past { text-decoration: line-through; }
         .month h2 { background: #eae0d1; padding: .8rem; text-align: center; }
         .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.25rem; padding: 1.5rem 3% 2.5rem; max-width: 108rem; margin: auto; }
         article { border-radius: 10px; overflow: hidden; background: white; box-shadow: 0 3px 12px #4e2c0126; scroll-margin: 1rem; }
@@ -55,7 +63,7 @@
                 <h2 id="upcoming">Expiring in the next 30 days</h2>
                 <a href="{{ library }}">Check my Humble library</a>
             </div>
-            <p>Redeem and activate before the listed date. These are public deadlines, not your redemption history. If dates differ, the earlier one is shown here.</p>
+            <p>Redeem and activate before the earliest listed date. If dates disagree, check your library. A later date doesn’t guarantee the key still works. This list doesn’t track your redemptions.</p>
             <noscript>Enable JavaScript for the upcoming list. Dates are also shown on each game.</noscript>
             <ul></ul>
             <p id="empty" hidden>No listed deadlines in the next 30 days.</p>
@@ -75,9 +83,13 @@
                     <div class="details">
                         <h3>{{ game.title }}</h3>
                         {% if game.dates %}
-                        <p class="deadline"><span>Redeem before</span> <time datetime="{{ game.dates[0] }}">{{ game.dates[0].strftime('%b %d, %Y') }}</time></p>
+                        <p class="deadline"><span>{{ 'Conflicting dates:' if game.dates|length > 1 else 'Redeem before' }}</span>
+                            {% for cutoff in game.dates %}
+                            <time datetime="{{ cutoff.isoformat() }}">{{ cutoff.strftime('%b %d, %Y %H:%M UTC' if cutoff.tzinfo is defined else '%b %d, %Y') }}</time>{{ ' /' if not loop.last }}
+                            {% endfor %}
+                        </p>
                         {% if game.dates|length > 1 %}
-                        <p class="conflict">Dates differ. Humble also lists {{ game.dates[1:]|join(', ') }}. <a href="{{ library }}">Verify in your library</a>.</p>
+                        <p class="conflict"><a href="{{ library }}">Verify in your library</a> before relying on either date.</p>
                         {% endif %}
                         {% else %}
                         <p class="unknown">No deadline listed</p>
@@ -94,44 +106,80 @@
         {% endfor %}
     </main>
     <script>
-        function updateDeadlines() {
-            // Compare calendar dates, not elapsed hours across daylight saving changes.
-            const now = new Date();
-            const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-            const upcoming = new Map();
-            for (const line of document.querySelectorAll('.deadline')) {
-                const time = line.querySelector('time');
-                const days = (Date.parse(time.dateTime) - today) / 86400000;
-                line.classList.toggle('past', days < 0);
-                line.classList.toggle('soon', days >= 0 && days <= 30);
-                line.querySelector('span').textContent = days < 0 ? 'Deadline passed:' :
-                    days === 0 ? 'Deadline today — check now:' : 'Redeem before';
-                if (days < 0 || days > 30) continue;
-                const card = line.closest('article');
-                if (!upcoming.has(time.dateTime)) upcoming.set(time.dateTime, []);
-                upcoming.get(time.dateTime).push(card);
-            }
+        function showUpcoming(upcoming) {
             const list = document.querySelector('#soon ul');
             list.replaceChildren();
             document.querySelector('#empty').hidden = upcoming.size !== 0;
             for (const date of [...upcoming.keys()].sort()) {
-                const cards = upcoming.get(date);
+                const {time, titles} = upcoming.get(date);
                 const row = document.createElement('li');
                 const links = document.createElement('div');
-                for (const card of cards) {
-                    const link = document.createElement('a');
-                    link.href = '#' + card.id;
-                    link.textContent = card.querySelector('h3').textContent;
-                    if (card.querySelector('.conflict')) link.textContent += ' (verify date)';
-                    links.append(link, ' ');
+                for (const [title, cards] of titles) {
+                    let parent = links;
+                    if (cards.length > 1) {
+                        parent = document.createElement('details');
+                        const summary = document.createElement('summary');
+                        summary.textContent = `${title} — ${cards.length} months`;
+                        parent.append(summary);
+                        links.append(parent);
+                    }
+                    for (const card of cards) {
+                        const link = document.createElement('a');
+                        link.href = '#' + card.id;
+                        link.textContent = cards.length === 1 ? title : card.closest('.month').querySelector('h2').textContent;
+                        parent.append(link, ' ');
+                    }
                 }
-                row.append(cards[0].querySelector('time').cloneNode(true), links);
+                row.append(time.cloneNode(true), links);
                 list.append(row);
             }
         }
+
+        let refreshTimer, nextRefresh;
+        function updateDeadlines() {
+            clearTimeout(refreshTimer);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const day = offset => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+            const tomorrow = day(1);
+            const limit = day(31);
+            nextRefresh = tomorrow.getTime();
+            const upcoming = new Map();
+            for (const line of document.querySelectorAll('.deadline')) {
+                let next;
+                const times = line.querySelectorAll('time');
+                for (const time of times) {
+                    // Exact timestamps expire at the instant supplied by Humble. A date
+                    // without a timezone stays visible for the reader's entire local day.
+                    const exact = time.dateTime.includes('T');
+                    const cutoff = new Date(exact ? time.dateTime : time.dateTime + 'T00:00:00');
+                    const passed = exact ? cutoff <= now : cutoff < today;
+                    time.classList.toggle('past', passed);
+                    if (!passed && (!next || cutoff < next.cutoff)) next = {time, cutoff};
+                    if (exact && !passed) nextRefresh = Math.min(nextRefresh, cutoff.getTime());
+                }
+                const soon = next && next.cutoff < limit;
+                line.classList.toggle('past', !next);
+                line.classList.toggle('soon', Boolean(soon));
+                line.querySelector('span').textContent = times.length > 1 ? 'Conflicting dates:' :
+                    !next ? 'Deadline passed:' : next.cutoff < tomorrow ? 'Check now:' : 'Redeem before';
+                if (!soon) continue;
+                const card = line.closest('article');
+                const title = card.querySelector('h3').textContent + (times.length > 1 ? ' (verify date)' : '');
+                const key = next.time.dateTime;
+                if (!upcoming.has(key)) upcoming.set(key, {time: next.time, titles: new Map()});
+                const titles = upcoming.get(key).titles;
+                if (!titles.has(title)) titles.set(title, []);
+                titles.get(title).push(card);
+            }
+            showUpcoming(upcoming);
+            refreshTimer = setTimeout(updateDeadlines, nextRefresh - now.getTime());
+        }
         updateDeadlines();
         window.addEventListener('pageshow', event => { if (event.persisted) updateDeadlines(); });
-        setInterval(updateDeadlines, 3600000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && Date.now() >= nextRefresh) updateDeadlines();
+        });
     </script>
 </body>
 </html>
